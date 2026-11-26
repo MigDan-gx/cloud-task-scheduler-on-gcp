@@ -17,10 +17,11 @@ On compute time alone (SSH overhead removed) the gain is 19.2 %.
 ![Measured makespan](docs/img/makespan_measured.png)
 
 > **Status:** done and presented (November 2026).
-> This was a three-person project. This repository holds **my part**: the
-> Round-Robin baseline, the homogeneous-VM LPT, the duration model and the GCP
-> measurement campaign. My two teammates built a simple greedy scheduler and an
-> LPT for heterogeneous VMs; their code is not included here.
+> This was a three-person project. The code here is **my part**: the Round-Robin
+> baseline, the homogeneous-VM LPT, the duration model and its GCP measurement
+> campaign. My two teammates built a greedy scheduler and an LPT for heterogeneous
+> VMs; their code is not included, but their results are summarised in
+> [Whole project](#whole-project-three-approaches).
 
 ## Architecture
 
@@ -70,14 +71,18 @@ Full explanation and metric glossary, in French: [`docs/LPT.md`](docs/LPT.md).
 
 ## Duration model (calibration)
 
-Each workload was run **alone** on a VM at 3 sizes, 3 times each (9 measurements per
-workload). The model was fitted with a linear regression on logarithms.
+Each workload was run **alone** on a VM (one task per VM, so no contention) at 3
+sizes, 3 times each: 27 measurements in total. The model was fitted with a linear
+regression on logarithms.
 
-| Workload | a | b | R² | Reading |
-|---|---|---|---|---|
-| `cpu_task` | 1.225e-9 | 1.413 | 1.000 | slightly faster than linear |
-| `matrix_task` | 1.365e-9 | 3.005 | 1.000 | exactly n³ (naive matrix product) |
-| `memory_task` | 0.00224 | 0.892 | 0.966 | near-linear, noisier |
+| Workload | Sizes measured | Mean durations | a | b | R² |
+|---|---|---|---|---|---|
+| `cpu_task` | 4 M, 8 M, 16 M | 2.6 / 6.9 / 18.4 s | 1.225e-9 | 1.413 | 1.000 |
+| `matrix_task` | 1500, 2000, 3000 | 4.8 / 11.4 / 38.4 s | 1.365e-9 | 3.005 | 1.000 |
+| `memory_task` | 128, 256, 512 | 0.18 / 0.30 / 0.60 s | 0.00224 | 0.892 | 0.966 |
+
+`matrix_task` has b ≈ 3, as expected for a naive n³ matrix product: doubling the
+size multiplies the duration by 8.
 
 **Why the tasks were made heavier.** The first task set ran in under 1 s, while
 opening one SSH connection costs about 2.9 s. Comparing RR and LPT on those tasks
@@ -124,17 +129,54 @@ equals the duration of the largest task.
   process start-up and output collection, about 9–10 s for both algorithms.
 
 Runs were **alternated** (RR, LPT, RR, …) so that drift on the VMs could not favour
-one algorithm. Raw data: [`runs/makespans.csv`](runs/makespans.csv).
+one algorithm. There was no warm-up run, and compute time varied by less than 1.2 s
+between runs. Raw data: [`runs/makespans.csv`](runs/makespans.csv).
 
 The model predicted a 23 % gain; the measured gain is 17–19 %. It is accurate on the
 VM that sets the makespan (±3 %), but pessimistic on VMs running several tasks: it
 assumes a VM finishes at the *sum* of its task durations, while an `e2-medium` has
 2 vCPUs and runs some tasks in parallel.
 
+## Whole project: three approaches
+
+Each team member tested one strategy against Round-Robin, in their own conditions.
+
+| | Part 1 (teammate) | Part 2 (me) | Part 3 (teammate) |
+|---|---|---|---|
+| Algorithm | Greedy on measured CPU % | LPT, identical VMs | LPT, mixed VMs, RAM cap at 70 % |
+| VMs | 3 × `e2-standard-2` | 3 × `e2-medium` | `e2-standard-2`, `e2-highcpu-4`, `e2-highmem-2` |
+| Tasks | set A | set B (heavier) | set A |
+| Protocol | warm-up + 5 runs, median | 3 runs, mean | warm-up + 5 runs, median |
+| Compute makespan, RR → algorithm | 10.47 → 10.55 s | 48.98 → 39.60 s | 10.70 → 7.87 s |
+| **Change vs RR (compute)** | **+0.8 %** | **−19.2 %** | **−26.4 %** |
+| Change vs RR (wall clock) | +1.0 % | −17.2 % | −14.3 % |
+
+![Comparison of the three approaches](docs/img/team_comparison.png)
+
+The tasks, VMs and protocols differ between parts, so absolute times cannot be
+compared across columns. The comparison that holds is each algorithm against the
+Round-Robin measured in the same part.
+
+What the three parts show together:
+
+- **The criterion decides everything.** All tasks used 100–101 % CPU, so sorting by
+  CPU % could not tell a 0.8 s task from a 7.1 s one, and the greedy did no better
+  than Round-Robin. Estimated durations gave a 17–26 % gain.
+- **The gain is largest with mixed VMs** (part 3), because Round-Robin also ignores
+  machine capacity. The heterogeneous LPT came within 3.5 % of the model's exact
+  optimum, and its makespan was predicted within 3 %.
+- **Memory is a real constraint.** In part 1 on 4 GB VMs, one `memory_task` 2048 was
+  killed for lack of RAM (exit code 137). In part 3, Round-Robin put 3.5 GB on a 4 GB
+  VM, and one task failed in one run out of five.
+- **A random allocation was competitive in part 3.** Its median compute time (7.26 s)
+  beat the heterogeneous LPT (7.87 s), and the two ranges overlap. With 9 tasks and 3
+  VMs there are few bad allocations. At this scale, LPT's advantage is consistency and
+  predictability, not a proven speed-up over chance.
+
 ## Limits
 
-- **Homogeneous VMs only.** LPT ignores VM speed; mixed machine types need a
-  speed-aware version (that was a teammate's part).
+- **Homogeneous VMs only.** My LPT ignores VM speed; mixed machine types need a
+  speed-aware version (that was part 3).
 - **Time is the only objective.** No RAM constraint (several `memory_task` can land
   on the same 4 GB VM), no cost, no contention model.
 - **Only as good as the estimates.** A wrong exponent for `matrix_task` would break
