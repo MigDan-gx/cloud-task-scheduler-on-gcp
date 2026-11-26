@@ -1,0 +1,10 @@
+task_id,workload,size,vm
+T1,cpu_task,8000000,cloudopt-vm2
+T2,cpu_task,16000000,cloudopt-vm2
+T3,memory_task,256,cloudopt-vm2
+T4,matrix_task,2000,cloudopt-vm3
+T5,memory_task,512,cloudopt-vm2
+T6,matrix_task,3000,cloudopt-vm1
+T7,cpu_task,8000000,cloudopt-vm3
+T8,memory_task,256,cloudopt-vm2
+T9,matrix_task,2000,cloudopt-vm3

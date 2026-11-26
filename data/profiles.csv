@@ -1,0 +1,4 @@
+workload,a,b
+cpu_task,1.225e-09,1.413
+matrix_task,1.365e-09,3.005
+memory_task,0.00224,0.892

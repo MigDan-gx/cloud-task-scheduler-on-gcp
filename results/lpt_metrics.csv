@@ -1,0 +1,3 @@
+algorithm,makespan_est_s,mean_load_s,min_load_s,imbalance_s,ratio_max_mean,stddev_s,cv,utilization,speedup,lower_bound_s,gap_to_lower_bound
+lpt,38.3603,31.5615,26.6847,11.6756,1.2154,4.9565,0.1570,0.8228,2.4683,38.3603,0.0000
+round_robin,50.0184,31.5615,19.4162,30.6022,1.5848,13.2665,0.4203,0.6310,1.8930,38.3603,0.3039

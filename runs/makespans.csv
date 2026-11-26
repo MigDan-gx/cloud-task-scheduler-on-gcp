@@ -1,0 +1,7 @@
+run,algorithm,makespan_s,compute_s,overhead_s
+rr_1,round_robin,61.33,49.65,11.68
+lpt_1,lpt,48.98,39.39,9.59
+rr_2,round_robin,58.51,48.48,10.02
+lpt_2,lpt,48.45,39.99,8.46
+rr_3,round_robin,57.21,48.81,8.39
+lpt_3,lpt,49.15,39.41,9.74
